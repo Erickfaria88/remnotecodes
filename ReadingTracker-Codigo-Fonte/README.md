@@ -1,16 +1,10 @@
-# Reading Tracker
+# Reading Tracker 0.2.1
 
-Organize suas leituras, revisões e exercícios dentro do RemNote. Veja onde parou em cada aula, quanto falta para terminar e quais materiais pode estudar no tempo disponível.
+O Plano de hoje abre apenas por comando manual. Informe o mínimo por disciplina em questões corretas inteiras e o mínimo do bloco em porcentagem. Confira as conversões dos cadastros anteriores antes de salvar.
 
-Na versão 0.1.19, escolha revisão por bloco, por disciplina ou por aula. Os blocos permitem selecionar matérias e quantidades; ao encerrar, confira o resumo de questões antes de confirmar qualquer registro nos exercícios.
+# Reading Tracker 0.2.0
 
-O progresso dos PDFs é informado por você. Você pode manter seus PDFs externos e usar as aulas que já organizou no RemNote.
-
-## Instalar e abrir
-
-Instale a versão aprovada pela [página do Reading Tracker](https://www.remnote.com/plugins/reading-tracker). Depois, abra a busca de comandos do RemNote e procure **Abrir Reading Tracker** para usar a barra lateral ou **Abrir Dashboard de Estudos** para abrir o painel em um documento.
-
-A versão publicada funciona pela hospedagem do RemNote. Para utilizá-la, basta ter o plugin instalado e ativado.
+Consulte o guia CICLO.md para o planejamento RFB e ANPD. A versão local precisa de validação no RemNote.
 
 ## Comece por uma disciplina
 
@@ -313,3 +307,4 @@ O popup inicial mostra o saldo e o avanço sem esperar pelos flashcards. Até ca
 Durante uma revisão, a captura prioriza os eventos de troca/avaliação. A verificação de segurança do cartão atual passou de 750 ms para 3 s e a conferência periódica de históricos de 6 s para 30 s. A conferência final antes de salvar, a validação do cartão no clique manual e os controles para evitar duplicação continuam ativos. A consulta de títulos das aulas em Retomar também deixa de se repetir a cada alteração de páginas/questões quando o conjunto de aulas é o mesmo; reabrir a tela atualiza os títulos.
 
 Sem mudança no formato do backup sincronizado. Não foi medida a redução de memória no RemNote; a mudança reduz os disparos automáticos e repetidos identificados no código.
+

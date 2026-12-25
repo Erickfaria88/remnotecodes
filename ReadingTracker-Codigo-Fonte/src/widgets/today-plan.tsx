@@ -8,7 +8,6 @@ import {examLessonIds,examReviewPriorities} from '../exam-preparation';
 import {remainingDailyTime,formatDuration} from '../study-sessions';
 import {dailyActivities} from '../daily-plan';
 import {FlashcardPlan} from '../components/FlashcardPlan';
-import {DailyPlanSettings} from '../components/DailyPlanSettings';
 import {openedLessonKey} from '../study-timer';
 import {studyDay} from '../resume';
 import './reading-tracker.css';
@@ -46,7 +45,6 @@ function TodayPlan(){
  <FlashcardPlan compact data={effective!} titles={scoped} busy={busy} onOpen={id=>void action(()=>open(id))} paretoOnly={!post&&scope.pareto} tag={scope.tag} priorities={post?examReviewPriorities(data.preparation!):undefined} onResultsSaved={setData} onPlanChange={onReviewPlan}/>
  <section><h2>Avançar e concluir</h2>{!ready?<p>Calculando sugestões com a reserva de revisão…</p>:!activities.length?<p>Nenhuma atividade disponível para os filtros e o saldo de hoje. Consulte o dashboard para ajustar seu plano.</p>:activities.map(row=><article className="rt-today-task" key={row.id}><div><strong>{row.finish?'Concluir a leitura':row.practice?'Praticar questões':'Avançar na leitura'} · {scoped.get(row.id)?.title}</strong><p>{scoped.get(row.id)?.subject} · {row.minutes} min{row.finish&&data.lessons[row.id]?` · faltam ${Math.max(0,data.lessons[row.id].totalPages-data.lessons[row.id].readPages)} páginas`:''}</p></div><button disabled={busy} onClick={()=>void action(()=>open(row.id))}>Abrir aula</button></article>)}</section>
  <p>Estas atividades fazem parte do mesmo orçamento diário. O limite por disciplina soma revisão e avanço. Veja o plano completo no dashboard.</p>
- <details><summary>Preferências de abertura</summary><DailyPlanSettings baseId={data.baseId} showOpen={false}/></details>
  </>}
  <footer className="rt-today-footer"><button disabled={busy} onClick={()=>void action(()=>openDailyDashboard(plugin,'resume'))}>Ver dashboard</button><button disabled={busy} onClick={()=>void action(()=>openDailyDashboard(plugin,'agenda'))}>Revisões e aulas</button><button onClick={()=>void action(()=>plugin.widget.closePopup())}>Agora não</button></footer></main>;
 }

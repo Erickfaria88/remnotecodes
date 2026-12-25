@@ -1,3 +1,4 @@
+import { FiscalPanel } from '../components/FiscalPanel';
 import {DailyPlanSettings} from '../components/DailyPlanSettings';
 import {dailyKeys} from '../remnote/daily-plan';
 import { renderWidget, usePlugin, useTrackerPlugin, type RNPlugin } from '@remnote/plugin-sdk';
@@ -98,7 +99,7 @@ function BaseTracker({ baseId }: { baseId: string }) {
   const plugin = usePlugin();
   const repository = useMemo(() => createRepository(plugin.storage, baseId), [plugin, baseId]);
   const [data, setData] = useState<Backup>();
-  const [view, setView] = useState<'resume' | 'subjects' | 'settings' | 'agenda' | 'exercises' | 'exams'>('resume');
+  const [view, setView] = useState<'resume' | 'subjects' | 'settings' | 'agenda' | 'exercises' | 'exams' | 'fiscal'>('resume');
   const [phaseSelection, setPhaseSelection] = useState<PhaseSelection>('auto');
   const [paretoOnly, setParetoOnly] = useState(false);
   const [reviewTag, setReviewTag] = useState<ReviewTagFilter>();
@@ -364,6 +365,7 @@ function BaseTracker({ baseId }: { baseId: string }) {
         <button type="button" aria-pressed={view === 'agenda'} onClick={() => setView('agenda')}>Revisões</button>
         <button type="button" aria-pressed={view === 'exercises'} onClick={() => setView('exercises')}>Exercícios</button>
         <button type="button" aria-pressed={view === 'exams'} onClick={() => setView('exams')}>Concursos</button>
+        <button aria-pressed={view === 'fiscal'} onClick={() => setView('fiscal')}>Ciclo 50h</button>
         <button type="button" aria-pressed={view === 'settings'} onClick={() => setView('settings')}>Ajustes</button>
       </nav>}
     </header>
@@ -412,6 +414,7 @@ function BaseTracker({ baseId }: { baseId: string }) {
           setStatus('Revisão reagendada.');
         })} />
     </div>}
+    {data && view === 'fiscal' && <FiscalPanel prep={preparation} busy={busy} save={savePreparation} />}
     {data && view === 'exams' && <ExamManager plugin={plugin} data={data} busy={busy} onSave={savePreparation} />}
     {data && <div hidden={view !== 'exercises'} className="rt-view">
       <section className="rt-card" aria-label="Exercícios">
@@ -499,7 +502,7 @@ function BaseTracker({ baseId }: { baseId: string }) {
           </button>
     </section>}
     <div hidden={!!data && view !== 'settings'} className="rt-view">
-      <DailyPlanSettings baseId={baseId}/>
+      <DailyPlanSettings/>
       {data && <details><summary>Organizar disciplinas por fase</summary>
         <PhasedSubjects plugin={plugin} phases={data.subjectPhases} records={data.lessons} refresh={formRevision} busy={busy}
           onSelect={(next) => { setView('subjects'); selectSubject(next); }}
@@ -582,6 +585,7 @@ function BaseTracker({ baseId }: { baseId: string }) {
 }
 
 renderWidget(ReadingTracker);
+
 
 
 

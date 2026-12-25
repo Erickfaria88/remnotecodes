@@ -129,3 +129,22 @@ test('revisão soma relevância compartilhada e exclui o peso de editais arquiva
   b.active=false;assert.equal(examReviewPriorities(prep([a,b]),today).l1,single);
   b.active=true;b.date=today;assert.equal(examReviewPriorities(prep([a,b]),today).l1,single);
 });
+
+import {minimumForSubject,subjectThreshold,withMinimum} from '../src/exam-preparation';
+test('mínimo em acertos preserva o número ao alterar total e peso',()=>{
+ const s={...exam().subjects[0],questions:12,minimumPercent:0.014};
+ assert.equal(minimumForSubject(s),1);
+ assert.equal(minimumForSubject({...s,minimumPercent:50}),6);
+ assert.equal(minimumForSubject({...s,minimumPercent:100/12}),1);
+ const edited=withMinimum(s,3);
+ assert.equal(subjectThreshold(edited),25);
+ assert.equal(minimumForSubject(withMinimum({...edited,weight:1},minimumForSubject(edited),15)),3);
+ assert.equal(minimumForSubject(withMinimum(s,null)),null);
+});
+test('valida acertos inteiros no intervalo e preserva vínculos',()=>{
+ for(const n of [null,0,1,20,-1,1.5,21]){
+  const e=exam();e.subjects[0]=withMinimum(e.subjects[0],n);
+  if(n!==null&&(n<0||n>20||!Number.isInteger(n)))assert.throws(()=>parsePreparation(prep([e])));
+  else assert.deepEqual(parsePreparation(prep([e])).exams[0],e);
+ }
+});
