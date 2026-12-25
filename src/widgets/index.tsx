@@ -35,7 +35,6 @@ async function onActivate(plugin: ReactRNPlugin) {
   } catch (error) {
     console.error('Dashboard de Estudos: falha no registro', error);
   }
-  void showDailyPlan(plugin,true).catch(error=>console.error('Plano de hoje:',error));
 }
 
 declareIndexPlugin(onActivate, async () => {});

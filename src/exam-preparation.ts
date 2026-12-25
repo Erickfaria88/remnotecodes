@@ -1,3 +1,4 @@
+import {validCycle,type Cycle} from './fiscal';
 import type { Backup } from './remnote/storage';
 import { validStudyDay, studyDay } from './resume';
 import { remainingDailyTime } from './study-sessions';
@@ -11,8 +12,25 @@ export interface ExamTopic {
 }
 export interface ExamSubject {
   id: string; name: string; questions: number; weight: number;
-  minimumPercent: number | null; block: string; topics: ExamTopic[];
+  minimumQuestions?: number | null; minimumPercent: number | null; block: string; topics: ExamTopic[];
 }
+// Older backups store only percentages. Convert to the least whole number of correct answers.
+export function minimumForSubject(s: ExamSubject): number | null {
+  if (s.minimumQuestions !== undefined) return s.minimumQuestions;
+  if (s.minimumPercent === null || s.minimumPercent === 0) return s.minimumPercent;
+  return Math.max(1, Math.ceil(s.minimumPercent * s.questions / 100 - 1e-10));
+}
+
+export function subjectThreshold(s: ExamSubject): number {
+  return (minimumForSubject(s) ?? 0) / s.questions * 100;
+}
+
+export function withMinimum(s: ExamSubject, count: number | null, questions = s.questions): ExamSubject {
+  // Keep the legacy field readable by earlier installations.
+  return {...s, questions, minimumQuestions: count,
+    minimumPercent: count === null || !questions ? null : count / questions * 100};
+}
+
 export interface Exam {
   id: string; name: string; board: string; date: string; active: boolean;
   priority: number; penalty: number; notes: string;
@@ -20,6 +38,7 @@ export interface Exam {
   subjects: ExamSubject[];
 }
 export interface Preparation {
+  fiscal?: Cycle;
   mode: 'normal' | 'post'; exams: Exam[]; coreOnly: boolean;
   targetAccuracy: number; minimumSample: number;
   availability: Record<string, number>;
@@ -35,6 +54,7 @@ export function parsePreparation(raw: unknown): Preparation {
   if (raw === undefined) return emptyPreparation();
   if (!object(raw) || !['normal', 'post'].includes(raw.mode as string) || !Array.isArray(raw.exams) || raw.exams.length > 30 ||
       typeof raw.coreOnly !== 'boolean' || !number(raw.targetAccuracy, 1, 100) || !Number.isSafeInteger(raw.minimumSample) || !number(raw.minimumSample, 1, 10000) || !object(raw.availability)) throw new Error('Configuração de concursos inválida.');
+  if (raw.fiscal !== undefined && !validCycle(raw.fiscal as Cycle)) throw new Error('Ciclo inválido.');
   for (const [day, minutes] of Object.entries(raw.availability)) if (!validStudyDay(day) || !number(minutes, 0, 1440) || !Number.isInteger(minutes)) throw new Error('Disponibilidade inválida.');
   for (const exam of raw.exams) {
     if (!object(exam) || !id(exam.id) || !text(exam.name) || !exam.name.trim() || !text(exam.board) || !validStudyDay(exam.date as string) ||
@@ -44,6 +64,7 @@ export function parsePreparation(raw: unknown): Preparation {
     if (!unique(exam.blocks)) throw new Error('Blocos repetidos.');
     for (const subject of exam.subjects) {
       if (!object(subject) || !id(subject.id) || !text(subject.name) || !subject.name.trim() || !Number.isSafeInteger(subject.questions) || !number(subject.questions, 1, 10000) ||
+          (subject.minimumQuestions != null && (!Number.isSafeInteger(subject.minimumQuestions) || !number(subject.minimumQuestions, 0, subject.questions))) ||
           !number(subject.weight, 0.001, 1000) || !(subject.minimumPercent === null || number(subject.minimumPercent, 0, 100)) ||
           !text(subject.block) || subject.block && !exam.blocks.some(b => b.id === subject.block) || !Array.isArray(subject.topics)) throw new Error('Disciplina do edital inválida.');
       for (const topic of subject.topics) {
@@ -72,7 +93,7 @@ export function topicCore(subject: ExamSubject) {
 export function examLessonIds(prep: Preparation, today = studyDay()) {
   return new Set(activeExams(prep, today).flatMap(e => e.subjects.flatMap(s => {
     const core = topicCore(s);
-    return s.topics.filter(t => !prep.coreOnly || core.has(t.id) || t.priority === 'essential' || (s.minimumPercent ?? 0) > 0 || !!s.block)
+    return s.topics.filter(t => !prep.coreOnly || core.has(t.id) || t.priority === 'essential' || (minimumForSubject(s) ?? 0) > 0 || !!s.block)
       .flatMap(t => t.lessonIds);
   })));
 }
@@ -223,8 +244,8 @@ export function buildExamPlan(data: Backup, prep: Preparation, subjectIds: Map<s
       if (row.issues) warnings.push(exam.name+' / '+subject.name+': incidência acima de 100%; corrija antes de confiar no núcleo.');
       if (row.incidence<99.5 || subject.topics.some(t=>t.incidence===null)) warnings.push(exam.name+' / '+subject.name+': levantamento de incidência incompleto.');
       if (!subject.topics.length) { unknown++; warnings.push(exam.name+' / '+subject.name+': conteúdo programático ainda não cadastrado.'); }
-      const protectedSubject=(subject.minimumPercent??0)>0 || !!subject.block;
-      const minimum=Math.max(subject.minimumPercent ?? 0,exam.blocks.find(b=>b.id===subject.block)?.minimumPercent ?? 0);
+      const protectedSubject=(minimumForSubject(subject)??0)>0 || !!subject.block;
+      const minimum=Math.max(subjectThreshold(subject),exam.blocks.find(b=>b.id===subject.block)?.minimumPercent ?? 0);
       const risk=protectedSubject && (row.questions<prep.minimumSample || (row.accuracy??0)<minimum);
       for (const m of row.topics) {
         const topic=m.topic;
@@ -300,3 +321,4 @@ export function buildExamPlan(data: Backup, prep: Preparation, subjectIds: Map<s
   return {exams,selected,excluded,outsideCore,budget,used,warnings:[...new Set(warnings)],
     full:{...estimate(lessonSet),gapMinutes,unknown},priority:{...estimate(prioritySet),gapMinutes:priorityGapMinutes,unknown:priorityUnknown}};
 }
+

@@ -3,7 +3,7 @@ import type { RNPlugin } from '@remnote/plugin-sdk';
 import type { Backup } from '../remnote/storage';
 import { searchSubjects, documentTitle } from '../remnote/documents';
 import { studyDay } from '../resume';
-import { activeExams, buildExamPlan, daysUntil, emptyPreparation, examLessonIds, examReviewPriorities, examMetrics, futureCapacity,
+import { minimumForSubject, withMinimum, activeExams, buildExamPlan, daysUntil, emptyPreparation, examLessonIds, examReviewPriorities, examMetrics, futureCapacity,
   projectExamPlan, type Exam, type ExamSubject, type ExamTopic, type Preparation } from '../exam-preparation';
 import { studySteps } from '../study-steps';
 import { FlashcardPlan } from './FlashcardPlan';
@@ -73,7 +73,7 @@ export function ExamManager({plugin,data,busy,onSave}:{plugin:RNPlugin;data:Back
         <ul>{Object.entries(prep.availability).sort().map(([day,n])=><li key={day}>{day.split('-').reverse().join('/')} · {n} min <button type="button" disabled={busy} onClick={()=>{const next={...prep.availability};delete next[day];void save({...prep,availability:next});}}>Usar padrão</button></li>)}</ul>
       </details>
     </>}
-    {draft&&<form className="rt-exam-editor" onSubmit={e=>{e.preventDefault();const exams=prep.exams.some(x=>x.id===draft.id)?prep.exams.map(x=>x.id===draft.id?draft:x):[...prep.exams,draft];void save({...prep,exams}).then(ok=>{if(ok)setDraft(undefined);});}}>
+    {draft&&<form className="rt-exam-editor" onSubmit={e=>{e.preventDefault();const edited={...draft,subjects:draft.subjects.map(s=>withMinimum(s,minimumForSubject(s)))};const exams=prep.exams.some(x=>x.id===draft.id)?prep.exams.map(x=>x.id===draft.id?edited:x):[...prep.exams,edited];void save({...prep,exams}).then(ok=>{if(ok)setDraft(undefined);});}}>
       <fieldset disabled={busy}>
       <h3>{draft.name||'Novo edital'}</h3>
       <div className="rt-exam-grid">
@@ -97,9 +97,15 @@ export function ExamManager({plugin,data,busy,onSave}:{plugin:RNPlugin;data:Back
         <summary>{s.name} · {s.topics.length} assuntos</summary>
         <div className="rt-exam-grid">
           <label>Disciplina<input required maxLength={300} value={s.name} onChange={e=>updateSubject(s.id,{...s,name:e.target.value})}/></label>
-          <label>Número de questões<input type="number" min="1" max="10000" required value={s.questions} onChange={e=>updateSubject(s.id,{...s,questions:Number(e.target.value)})}/></label>
+          <label>{draft.id==="anpd27"?"Itens estimados para planejamento":"Número de questões"}<input type="number" min="1" max="10000" required value={s.questions} onChange={e=>updateSubject(s.id,withMinimum(s,minimumForSubject(s),Number(e.target.value)))}/></label>
           <label>Peso por questão<input type="number" min="0.001" max="1000" step="any" required value={s.weight} onChange={e=>updateSubject(s.id,{...s,weight:Number(e.target.value)})}/></label>
-          <label>Mínimo da disciplina (%) · opcional<input type="number" min="0" max="100" step="any" value={s.minimumPercent??''} onChange={e=>updateSubject(s.id,{...s,minimumPercent:e.target.value===''?null:Number(e.target.value)})}/></label>
+          <label>Mínimo da disciplina (questões) · opcional
+            <input type="number" min="0" max={s.questions} step="1" placeholder="Acertos mínimos"
+              value={minimumForSubject(s)??''}
+              onChange={e=>updateSubject(s.id,withMinimum(s,e.target.value===''?null:Number(e.target.value)))}/>
+            {s.minimumQuestions===undefined && s.minimumPercent!==null &&
+              <small>Conversão de {String(s.minimumPercent).replace('.',',')}% para acertos inteiros. Confira o edital.</small>}
+          </label>
           <label>Bloco eliminatório<select value={s.block} onChange={e=>updateSubject(s.id,{...s,block:e.target.value})}><option value="">Sem bloco</option>{draft.blocks.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         </div>
         <p>Incidência cadastrada: {percent(s.topics.reduce((n,t)=>n+(t.incidence??0),0))}. Cada assunto deve representar uma parcela distinta do levantamento.</p>
@@ -195,7 +201,7 @@ export function ExamDashboard({plugin,data,busy,onSelect,onOpen,onManage,onSave,
         {exam.notes&&<details><summary>Regras e critérios registrados</summary><p style={{whiteSpace:'pre-wrap'}}>{exam.notes}</p><p>Penalização por erro: {exam.penalty} pontos (referência).</p></details>}
         {metrics.subjects.map(row=><details className="rt-card" key={row.subject.id}>
           <summary>{row.subject.name} · {row.subject.questions} questões × peso {row.subject.weight} · leitura {percent(row.coverage)}</summary>
-          <p>Mínimo da disciplina: {row.subject.minimumPercent===null?'não informado':percent(row.subject.minimumPercent)}{row.subject.block?' · bloco '+exam.blocks.find(b=>b.id===row.subject.block)?.name+' · mínimo '+percent(exam.blocks.find(b=>b.id===row.subject.block)!.minimumPercent):''}</p>
+          <p>Mínimo da disciplina: {minimumForSubject(row.subject)===null?'não informado':minimumForSubject(row.subject)+' de '+row.subject.questions+' questões'}{row.subject.block?' · bloco '+exam.blocks.find(b=>b.id===row.subject.block)?.name+' · mínimo '+percent(exam.blocks.find(b=>b.id===row.subject.block)!.minimumPercent):''}</p>
           <p>Questões acumuladas: {row.questions} · {row.accuracy===null?'sem resultado':percent(row.accuracy)+' de acerto'}{row.questions<prep.minimumSample?' · amostra pequena':''}. Resultados são compartilhados entre concursos e não equivalem à nota da banca.</p>
           <p>Incidência cadastrada: {percent(row.incidence)}{row.issues?' · total inconsistente':''} · cobertura do núcleo: {row.coreCoverage===null?'indisponível':percent(row.coreCoverage)}</p>
           <ul>{row.topics.map(t=><li key={t.topic.id}><strong>{t.topic.name}</strong> · {t.core?'núcleo 80% · ':''}{t.topic.incidence===null?'incidência desconhecida':percent(t.topic.incidence)} · leitura {percent(t.coverage)} · {t.questions} questões{t.missing?' · material/progresso incompleto':''}
@@ -207,3 +213,4 @@ export function ExamDashboard({plugin,data,busy,onSelect,onOpen,onManage,onSave,
     })}
   </section>;
 }
+
